@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Correlation Analyzer</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e4e4df;
+    --accent: #2f5fd0; --pos: #c8463d; --neg: #2f6fb8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 1150px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  input[type=text] { flex: 1 1 380px; padding: 11px 13px; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; }
+  select, button { padding: 10px 14px; font-size: 15px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  button { background: var(--accent); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .presets { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .presets a { color: var(--accent); cursor: pointer; margin-right: 12px; text-decoration: none; }
+  .error { background: #fdecec; color: #9b2c2c; border-color: #f3c4c4; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 12px; color: var(--muted); }
+  .risk { display: flex; gap: 16px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #fafaf8; border: 1px solid var(--line); }
+  .badge { padding: 4px 10px; border-radius: 99px; color: #fff; font-weight: 650; font-size: 13px; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .heat td, .heat th { width: 54px; height: 40px; text-align: center; font-size: 12.5px; }
+  .heat th { font-weight: 600; color: var(--muted); }
+  .heat th.row { text-align: right; padding-right: 8px; width: auto; }
+  .heat td { border: 2px solid var(--card); border-radius: 4px; }
+  .legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .legend .bar { width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--neg), #fff, var(--pos)); border: 1px solid var(--line); }
+  .list { width: 100%; }
+  .list th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+  .list td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); }
+  .num { text-align: right !important; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .theme-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .theme-row .name { width: 200px; font-weight: 550; }
+  .theme-row .track { flex: 1; height: 10px; background: #efefeb; border-radius: 5px; overflow: hidden; }
+  .theme-row .fill { height: 100%; background: var(--accent); }
+  .theme-row .t { font-size: 12px; color: var(--muted); width: 220px; }
+  .sugg { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .sugg h3 { margin: 0 0 4px; font-size: 15px; }
+  .sugg .m { font-size: 13px; color: var(--muted); }
+  .good { color: #2a7e4f; font-weight: 600; }
+  .note { font-size: 13px; color: var(--muted); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Stock Correlation Analyzer</h1>
+  <p class="sub">Enter ticker symbols to see how your holdings move together, how concentrated your risk is, and which themes would diversify it.</p>
+
+  <section class="card">
+    <form id="form">
+      <input id="tickers" type="text" placeholder="e.g. AAPL, MSFT, NVDA, JPM, XOM, KO" value="AAPL, MSFT, NVDA, GOOGL, AMZN, JPM, XOM, KO">
+      <select id="period" title="Price history window">
+        <option value="6mo">6 months</option>
+        <option value="1y" selected>1 year</option>
+        <option value="2y">2 years</option>
+        <option value="3y">3 years</option>
+        <option value="5y">5 years</option>
+      </select>
+      <button id="go" type="submit">Analyze</button>
+    </form>
+    <div class="presets">Try:
+      <a data-t="AAPL, MSFT, NVDA, GOOGL, META, AMZN, TSLA">Big Tech</a>
+      <a data-t="NVDA, AMD, AVGO, TSM, INTC, QCOM">Semiconductors</a>
+      <a data-t="JPM, XOM, JNJ, KO, NEE, PLD, CAT, GLD">Diversified</a>
+      <a data-t="JPM, BAC, GS, MS, WFC, C">Banks</a>
+    </div>
+  </section>
+
+  <section id="error" class="card error hidden"></section>
+  <section id="loading" class="card hidden">Downloading price history and computing correlations…</section>
+
+  <div id="results" class="hidden">
+    <section class="card">
+      <h2>Portfolio risk summary</h2>
+      <div class="grid" id="stats"></div>
+      <div class="risk" id="risk"></div>
+      <p class="note" id="meta"></p>
+    </section>
+
+    <section class="card">
+      <h2>Correlation matrix</h2>
+      <p class="note" style="margin-top:-6px">Pearson correlation of daily returns, grouped by theme. 1 = move identically, 0 = unrelated, −1 = move opposite.</p>
+      <div class="scroll"><table class="heat" id="heat"></table></div>
+      <div class="legend"><span>−1</span><div class="bar"></div><span>+1</span></div>
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <h2>Main themes</h2>
+        <div id="themes"></div>
+        <p class="note" id="themeNote"></p>
+      </section>
+      <section class="card">
+        <h2>Pairs</h2>
+        <table class="list" id="pairs"></table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Suggested themes for diversification</h2>
+      <p class="note" style="margin-top:-6px">Themes you don't hold, ranked by how little their ETF moved with your portfolio over the same period. Lower correlation = more diversification.</p>
+      <div class="grid" id="sugg" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));"></div>
+    </section>
+
+    <section class="card">
+      <h2>Holdings</h2>
+      <div class="scroll"><table class="list" id="stocks"></table></div>
+    </section>
+  </div>
+  <p class="note">Data: Yahoo Finance via yfinance (free, may be delayed). Equal-weight portfolio assumed. Not investment advice.</p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pct = (x) => (x * 100).toFixed(1) + "%";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function heatColor(v) {
+  // diverging: blue (-1) -> white (0) -> red (+1)
+  const a = Math.min(1, Math.abs(v));
+  const [r, g, b] = v >= 0 ? [200, 70, 61] : [47, 111, 184];
+  const mix = (c) => Math.round(255 + (c - 255) * a);
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+
+document.querySelectorAll(".presets a").forEach((a) =>
+  a.addEventListener("click", () => { $("tickers").value = a.dataset.t; $("form").requestSubmit(); }));
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("error").classList.add("hidden");
+  $("results").classList.add("hidden");
+  $("loading").classList.remove("hidden");
+  $("go").disabled = true;
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tickers: $("tickers").value, period: $("period").value }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    render(data);
+  } catch (err) {
+    $("error").textContent = err.message;
+    $("error").classList.remove("hidden");
+  } finally {
+    $("loading").classList.add("hidden");
+    $("go").disabled = false;
+  }
+});
+
+function stat(k, v, d) { return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`; }
+
+function render(d) {
+  const p = d.portfolio;
+  $("stats").innerHTML =
+    stat("Avg correlation", d.avg_corr.toFixed(2), "mean of all stock pairs") +
+    stat("Portfolio volatility", pct(p.volatility), `vs ${pct(p.avg_stock_volatility)} avg single stock`) +
+    stat("Diversification ratio", p.diversification_ratio.toFixed(2), "higher is better (1 = none)") +
+    stat("Effective # of bets", p.effective_bets, `out of ${d.tickers.length} holdings`) +
+    stat("Max drawdown", pct(p.max_drawdown), "equal-weight portfolio") +
+    stat("Period return", pct(p.total_return), "equal-weight, daily rebalanced");
+  $("risk").innerHTML = `<span class="badge" style="background:${d.risk.color}">${d.risk.level} correlation risk</span><span>${esc(d.risk.text)}</span>`;
+  $("meta").textContent = `${d.observations} trading days, ${d.start} to ${d.end}.` +
+    (d.invalid.length ? ` Skipped (no data): ${d.invalid.join(", ")}.` : "");
+
+  // heatmap
+  const t = d.tickers;
+  let h = "<tr><th></th>" + t.map((x) => `<th>${esc(x)}</th>`).join("") + "</tr>";
+  d.matrix.forEach((row, i) => {
+    h += `<tr><th class="row">${esc(t[i])}</th>` + row.map((v, j) =>
+      `<td style="background:${heatColor(v)};color:${Math.abs(v) > 0.6 ? "#fff" : "#1c1c1a"}" title="${esc(t[i])} / ${esc(t[j])}: ${v.toFixed(3)}">${v.toFixed(2)}</td>`).join("") + "</tr>";
+  });
+  $("heat").innerHTML = h;
+
+  // themes
+  $("themes").innerHTML = d.themes.map((th) => `
+    <div class="theme-row"><div class="name">${esc(th.theme)}</div>
+      <div class="track"><div class="fill" style="width:${th.share * 100}%"></div></div>
+      <div class="t">${pct(th.share)} · ${th.tickers.map(esc).join(", ")}</div></div>`).join("");
+  const top = d.themes[0];
+  let note = top.share >= 0.5 ? `Concentrated: ${pct(top.share)} of holdings are ${top.theme}. ` : `Spread across ${d.themes.length} themes. `;
+  if (d.within_theme_corr != null && d.cross_theme_corr != null)
+    note += `Stocks in the same theme correlate ${d.within_theme_corr.toFixed(2)} on average vs ${d.cross_theme_corr.toFixed(2)} across themes.`;
+  $("themeNote").textContent = note;
+
+  // pairs
+  const row = (pr) => `<tr><td>${esc(pr.a)} / ${esc(pr.b)}</td><td class="num">${pr.corr.toFixed(2)}</td></tr>`;
+  $("pairs").innerHTML =
+    `<tr><th>Most correlated (overlapping risk)</th><th class="num">ρ</th></tr>` + d.top_pairs.map(row).join("") +
+    `<tr><th style="padding-top:16px">Least correlated (best diversifiers)</th><th class="num" style="padding-top:16px">ρ</th></tr>` + d.bottom_pairs.map(row).join("") +
+    (d.redundant_pairs.length ? `<tr><td colspan="2" class="note" style="border:none;padding-top:12px">${d.redundant_pairs.length} pair(s) above 0.80 are close to redundant; consider keeping one of each.</td></tr>` : "");
+
+  // suggestions
+  $("sugg").innerHTML = d.suggestions.length ? d.suggestions.map((s) => `
+    <div class="sugg"><h3>${esc(s.theme)}</h3>
+      <div class="m">Correlation with your portfolio: <b>${s.corr_to_portfolio.toFixed(2)}</b></div>
+      <div class="m">Adding ${esc(s.etf)} would change avg correlation to ${s.new_avg_corr.toFixed(2)}
+        <span class="${s.avg_corr_change < 0 ? "good" : ""}">(${s.avg_corr_change >= 0 ? "+" : ""}${s.avg_corr_change.toFixed(2)})</span></div>
+      <div class="m" style="margin-top:6px">Ideas: ${s.examples.map(esc).join(", ")}</div></div>`).join("")
+    : `<p class="note">You already cover every tracked theme.</p>`;
+
+  // holdings
+  $("stocks").innerHTML = `<tr><th>Ticker</th><th>Name</th><th>Theme</th><th>Industry</th><th class="num">Avg ρ to others</th><th class="num">Volatility</th><th class="num">Return</th></tr>` +
+    [...d.stocks].sort((a, b) => b.avg_corr - a.avg_corr).map((s) => `<tr><td><b>${esc(s.ticker)}</b></td><td>${esc(s.name)}</td><td>${esc(s.theme)}</td><td>${esc(s.industry)}</td>
+      <td class="num">${s.avg_corr.toFixed(2)}</td><td class="num">${pct(s.volatility)}</td><td class="num">${pct(s.return)}</td></tr>`).join("");
+
+  $("results").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
